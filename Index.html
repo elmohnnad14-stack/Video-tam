@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>شرح مصطلحات الفيديو</title>
+<style>
+  body { font-family: Tahoma, sans-serif; background:#111; color:#fff;
+         max-width:900px; margin:30px auto; padding:0 16px; }
+  .box { position:relative; }
+  video { width:100%; border-radius:12px; }
+  #card { position:absolute; bottom:60px; right:5%; left:5%;
+          background:rgba(0,0,0,.85); border:2px solid #ffc107;
+          border-radius:12px; padding:16px; display:none; }
+  #card h2 { margin:0 0 8px; color:#ffc107; }
+  #card p { margin:0; font-size:20px; line-height:1.7; }
+  button, input { font-size:18px; padding:10px 18px; margin:8px 0; }
+  #status { color:#ffc107; margin:10px 0; }
+</style>
+</head>
+<body>
+<h1>شرح مصطلحات الفيديو</h1>
+<input type="file" id="file" accept="video/*">
+<button onclick="upload()">ابدأ التحليل</button>
+<div id="status"></div>
+
+<div class="box">
+  <video id="player" controls></video>
+  <div id="card"><h2 id="t"></h2><p id="e"></p></div>
+</div>
+
+<script>
+let terms = [], shown = new Set();
+const player = document.getElementById('player');
+const card = document.getElementById('card');
+
+async function upload() {
+  const f = document.getElementById('file').files[0];
+  if (!f) return alert('اختار فيديو الأول');
+  document.getElementById('status').innerText =
+    'جاري التحليل... ممكن ياخد كام دقيقة';
+  const fd = new FormData();
+  fd.append('file', f);
+  const r = await fetch('/process', { method: 'POST', body: fd });
+  const data = await r.json();
+  terms = data.terms;
+  shown.clear();
+  player.src = data.video;
+  document.getElementById('status').innerText =
+    'تم! لقيت ' + terms.length + ' مصطلح. اضغط تشغيل.';
+}
+
+function speak(text) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ar-EG';
+  speechSynthesis.speak(u);
+}
+
+player.addEventListener('timeupdate', () => {
+  terms.forEach((term, i) => {
+    if (!shown.has(i) && player.currentTime >= term.time
+        && player.currentTime < term.time + 1) {
+      shown.add(i);
+      player.pause();
+      document.getElementById('t').innerText = term.term;
+      document.getElementById('e').innerText = term.explanation;
+      card.style.display = 'block';
+      speak(term.term + '. ' + term.explanation);
+    }
+  });
+});
+
+player.addEventListener('play', () => {
+  card.style.display = 'none';
+  speechSynthesis.cancel();
+});
+</script>
+</body>
+</html>
